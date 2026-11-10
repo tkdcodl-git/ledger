@@ -20,7 +20,7 @@ jobs:
           KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           code=$(curl -s -o body.txt -w "%{http_code}" --max-time 30 \
-            "$URL/rest/v1/settings?select=key&limit=1" \
+            "$URL/rest/v1/settings?select=*&limit=1" \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
           echo "HTTP $code"; cat body.txt; echo
           # 200이 아니면 실패로 표시 → GitHub가 메일로 알려줌
