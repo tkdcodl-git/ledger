@@ -571,6 +571,27 @@ html { background: var(--bg) !important; }
 .cper input[readonly] { background: #f2f1ee; color: var(--mute); }
 .cper .x[disabled] { opacity: .3; cursor: default; }
 .cpmsg { margin: 6px 0 0; font-size: 12px; }
+/* v5.1 아이폰 팝업: 하단 메뉴 위로 올리고, 실제 보이는 화면 높이(dvh)에 맞추고, 닫기/저장 버튼은 항상 보이게 하단 고정 */
+#modal:not(.full) {
+  z-index: 100;                                   /* 하단 메뉴(50)·상단 덮개(60)보다 위 */
+  height: 100vh; height: 100dvh;                  /* 주소창·하단바에 따라 변하는 보이는 높이 */
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+}
+#modal:not(.full) .sheet {
+  --sp: 20px; padding: var(--sp) var(--sp) 0;
+  max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+#modal:not(.full) .sheet > .bar:last-child {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 12px calc(-1 * var(--sp)) 0; padding: 10px var(--sp) 12px;
+  background: var(--card); border-top: 1px solid var(--line);
+}
+#modal:not(.full) .sheet > .bar:last-child .btn { min-height: 40px; }
+@media (max-width: 600px) {
+  #modal:not(.full) .sheet { --sp: 14px; }
+  #modal:not(.full) .sheet input, #modal:not(.full) .sheet select, #modal:not(.full) .sheet textarea { font-size: 16px; } /* 16px 미만이면 아이폰이 입력 시 화면을 확대함 */
+}
 </style>
 </head>
 <body>
@@ -653,7 +674,7 @@ html { background: var(--bg) !important; }
 const SUPABASE_URL = 'https://vkstbyuvzoqhbfbyzrva.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrc3RieXV2em9xaGJmYnl6cnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjExMjQsImV4cCI6MjEwODAzNzEyNH0.mE7V6V6zcVIlMcKdOBoJiqJbHHeQ0NEiSb40y7p80U4';
 // 버전 규칙: 변경할 때마다 0.1 증가, x.9 다음은 (x+1).0 (예: v4.9 → v5.0)
-const APP_VERSION = 'v5.0'; // 변경할 때마다 0.1씩 올림
+const APP_VERSION = 'v5.1'; // 변경할 때마다 0.1씩 올림
 const DEFAULT_CATS = ['마트/반찬','백화점/외식','카페/간식','주유/교통','병원/약국','관리비/공과금','통신/구독','쇼핑','여행/숙소','교육/육아','경조사/선물','기타'];
 let CATS = DEFAULT_CATS.slice();
 const $ = id => document.getElementById(id);
