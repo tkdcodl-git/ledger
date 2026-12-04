@@ -641,6 +641,7 @@ html { background: var(--bg) !important; }
         <button class="btn sm" id="manualAdd">+ 직접 입력</button>
         <select id="month" class="btn"></select>
         <select id="catFilter" class="btn" aria-label="분류 필터"></select>
+        <select id="cardFilter" class="btn" aria-label="카드사 필터"></select>
         <input id="mSearch" type="search" lang="ko" class="btn" placeholder="가맹점 검색" aria-label="가맹점 검색" style="min-width:0;width:140px;text-align:left;cursor:text">
         <label class="chk"><input type="checkbox" id="sameMerchant" checked>같은 가맹점의 기존 내역도 함께 변경</label>
         <span class="sp"></span>
@@ -674,7 +675,7 @@ html { background: var(--bg) !important; }
 const SUPABASE_URL = 'https://vkstbyuvzoqhbfbyzrva.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrc3RieXV2em9xaGJmYnl6cnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjExMjQsImV4cCI6MjEwODAzNzEyNH0.mE7V6V6zcVIlMcKdOBoJiqJbHHeQ0NEiSb40y7p80U4';
 // 버전 규칙: 변경할 때마다 0.1 증가, x.9 다음은 (x+1).0 (예: v4.9 → v5.0)
-const APP_VERSION = 'v5.1'; // 변경할 때마다 0.1씩 올림
+const APP_VERSION = 'v5.2'; // 변경할 때마다 0.1씩 올림
 const DEFAULT_CATS = ['마트/반찬','백화점/외식','카페/간식','주유/교통','병원/약국','관리비/공과금','통신/구독','쇼핑','여행/숙소','교육/육아','경조사/선물','기타'];
 let CATS = DEFAULT_CATS.slice();
 const $ = id => document.getElementById(id);
@@ -1183,10 +1184,13 @@ function refresh() {
   const fcur = $('catFilter').value, fcats = [...new Set([...CATS, ...txs.map(t => t.category)])];
   $('catFilter').innerHTML = '<option value="">전체 분류</option>' + fcats.map(c => `<option>${esc(c)}</option>`).join('');
   if (fcats.includes(fcur)) $('catFilter').value = fcur;
+  const ccur = $('cardFilter').value, fcards = [...new Set([...CARD_LIST, ...txs.map(t => t.card).filter(Boolean)])];
+  $('cardFilter').innerHTML = '<option value="">전체 카드사</option>' + fcards.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__none">미지정</option>';
+  if (fcards.includes(ccur) || ccur === '__none') $('cardFilter').value = ccur;
   draw(); drawDash();
 }
 function draw() {
-  const m = $('month').value, all = txs.filter(t => t.date.startsWith(m)), f = $('catFilter').value, q = $('mSearch').value.trim().toLowerCase().replace(/\s+/g, ''), list = all.filter(t => (!f || t.category === f) && (!q || String(t.merchant || '').toLowerCase().replace(/\s+/g, '').includes(q)));
+  const m = $('month').value, all = txs.filter(t => t.date.startsWith(m)), f = $('catFilter').value, fc = $('cardFilter').value, q = $('mSearch').value.trim().toLowerCase().replace(/\s+/g, ''), list = all.filter(t => (!f || t.category === f) && (!fc || (fc === '__none' ? !t.card : t.card === fc)) && (!q || String(t.merchant || '').toLowerCase().replace(/\s+/g, '').includes(q)));
   $('rows').innerHTML = list.map(t => `<tr class="${t.fresh && !t.saved ? 'new' : ''}">
     <td class="txdate">${esc(t.date.slice(5).replace('-', '/'))}</td><td class="merchant">${esc(t.merchant)}</td>
      <td class="category"><select data-h="${esc(t.hash)}">${(CATS.includes(t.category) ? CATS : [...CATS, t.category]).map(c => `<option${c === t.category ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></td>
@@ -1204,7 +1208,7 @@ function draw() {
   $('empty').textContent = txs.length ? '이 조건에 맞는 내역이 없어요.' : '아직 내역이 없어요. 위에서 카드내역을 올려보세요.';
   $('empty').classList.toggle('hide', list.length > 0);
 }
-$('month').onchange = draw; $('catFilter').onchange = draw; $('mSearch').oninput = draw;
+$('month').onchange = draw; $('catFilter').onchange = draw; $('cardFilter').onchange = draw; $('mSearch').oninput = draw;
 $('rows').onchange = e => {
   const hc = e.target.dataset.card;
   if (hc) { const t = txs.find(x => x.hash === hc); t.card = e.target.value; t.saved = false; t.fresh = false; return draw(); }
