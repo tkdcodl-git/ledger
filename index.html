@@ -675,7 +675,7 @@ html { background: var(--bg) !important; }
 const SUPABASE_URL = 'https://vkstbyuvzoqhbfbyzrva.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrc3RieXV2em9xaGJmYnl6cnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjExMjQsImV4cCI6MjEwODAzNzEyNH0.mE7V6V6zcVIlMcKdOBoJiqJbHHeQ0NEiSb40y7p80U4';
 // 버전 규칙: 변경할 때마다 0.1 증가, x.9 다음은 (x+1).0 (예: v4.9 → v5.0)
-const APP_VERSION = 'v5.3'; // 변경할 때마다 0.1씩 올림
+const APP_VERSION = 'v5.4'; // 변경할 때마다 0.1씩 올림
 const DEFAULT_CATS = ['마트/반찬','백화점/외식','카페/간식','주유/교통','병원/약국','관리비/공과금','통신/구독','쇼핑','여행/숙소','교육/육아','경조사/선물','기타'];
 let CATS = DEFAULT_CATS.slice();
 const $ = id => document.getElementById(id);
@@ -1184,8 +1184,8 @@ function refresh() {
   const fcur = $('catFilter').value, fcats = [...new Set([...CATS, ...txs.map(t => t.category)])];
   $('catFilter').innerHTML = '<option value="">전체 분류</option>' + fcats.map(c => `<option>${esc(c)}</option>`).join('');
   if (fcats.includes(fcur)) $('catFilter').value = fcur;
-  const ccur = $('cardFilter').value, fcards = [...new Set([...CARD_LIST, ...txs.map(t => t.card).filter(Boolean)])];
-  $('cardFilter').innerHTML = '<option value="">전체 카드사</option>' + fcards.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + '<option value="__none">미지정</option>';
+  const ccur = $('cardFilter').value, fcards = [...new Set(txs.map(t => t.card).filter(Boolean))]; // 내가 입력한 카드사만
+  $('cardFilter').innerHTML = '<option value="">전체 카드사</option>' + fcards.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') + (txs.some(t => !t.card) ? '<option value="__none">미지정</option>' : '');
   if (fcards.includes(ccur) || ccur === '__none') $('cardFilter').value = ccur;
   draw(); drawDash();
 }
@@ -1241,7 +1241,7 @@ function cardByMonth() {
   return o;
 }
 function latestMonth() {
-  const ms = [...txs.map(t => t.date.slice(0, 7)), ...Object.keys(ledger), nowMonth()].sort();
+  const now = nowMonth(), ms = [...txs.map(t => t.date.slice(0, 7)), ...Object.keys(ledger), now].filter(m => m <= now).sort(); // 미리 입력한 미래 월은 대시보드 기준에서 제외
   return ms.length ? ms[ms.length - 1] : nowMonth();
 }
 const lns = items => items.map(i => `<div class="ln"><span>${esc(i.n)}</span><b>${mm(i.v)}</b></div>`).join('');
