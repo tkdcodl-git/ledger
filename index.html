@@ -675,7 +675,7 @@ html { background: var(--bg) !important; }
 const SUPABASE_URL = 'https://vkstbyuvzoqhbfbyzrva.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrc3RieXV2em9xaGJmYnl6cnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjExMjQsImV4cCI6MjEwODAzNzEyNH0.mE7V6V6zcVIlMcKdOBoJiqJbHHeQ0NEiSb40y7p80U4';
 // 버전 규칙: 변경할 때마다 0.1 증가, x.9 다음은 (x+1).0 (예: v4.9 → v5.0)
-const APP_VERSION = 'v5.4'; // 변경할 때마다 0.1씩 올림
+const APP_VERSION = 'v5.5'; // 변경할 때마다 0.1씩 올림
 const DEFAULT_CATS = ['마트/반찬','백화점/외식','카페/간식','주유/교통','병원/약국','관리비/공과금','통신/구독','쇼핑','여행/숙소','교육/육아','경조사/선물','기타'];
 let CATS = DEFAULT_CATS.slice();
 const $ = id => document.getElementById(id);
@@ -685,6 +685,7 @@ const man = n => (Math.round(n / 1000) / 10).toString();
 
 $('ver').textContent = APP_VERSION;
 let sb;
+let cardDirty = new Set(); // 카드값이 바뀐 월(저장 후 다음 달 잔액을 다시 계산)
 let txs = [], rules = [], removed = new Set(), rulesDirty = new Set(), monthInit = false;
 
 try { sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch (e) { setStatus('Supabase 설정을 확인하세요: ' + e.message, true); }
@@ -742,8 +743,10 @@ async function save() {
   if (!err && rl.length) err = (await sb.from('rules').upsert(rl, { onConflict: 'keyword' })).error;
   if (!err && removed.size) err = (await sb.from('transactions').delete().in('hash', [...removed])).error;
   if (err) return setStatus('저장 실패: ' + err.message, true);
+  txs.filter(t => !t.saved).forEach(t => cardDirty.add(t.date.slice(0, 7)));
   txs.forEach(t => t.saved = true); removed.clear(); rulesDirty.clear();
-  setStatus('저장했어요.'); refresh();
+  const balErr = await recalcCardMonths([...cardDirty]); cardDirty.clear(); // 카드값이 바뀌면 그 다음 달 잔액도 바로 반영
+  setStatus(balErr ? '저장했어요. 다만 잔액 갱신 실패: ' + balErr : '저장했어요.', !!balErr); refresh();
 }
 $('save').onclick = save;
 $('upCancel').onclick = () => { upCancel = true; $('upCancel').disabled = true; setStatus('중단하는 중… 진행 중인 요청이 끝나면 멈춰요.'); };
@@ -1223,7 +1226,7 @@ $('rows').onchange = e => {
 };
 $('rows').onclick = e => {
   const h = e.target.dataset.d; if (!h) return;
-  const t = txs.find(x => x.hash === h); if (t.saved) removed.add(h);
+  const t = txs.find(x => x.hash === h); if (t.saved) { removed.add(h); cardDirty.add(t.date.slice(0, 7)); }
   txs = txs.filter(x => x.hash !== h); refresh();
 };
 window.addEventListener('beforeunload', e => { if (txs.some(t => !t.saved)) { e.preventDefault(); e.returnValue = ''; } });
@@ -1496,6 +1499,23 @@ async function recalcAfter(m) {
     const e = (await sb.from('ledger').upsert({ month: n, data }, { onConflict: 'month' })).error;
     if (e) return e.message;
     ledger[n] = data;
+  }
+  return null;
+}
+// 카드내역이 바뀐 월(cm)의 카드값은 다음 달 지출이므로, 다음 달부터 자동 잔액을 이어서 다시 계산
+async function recalcCardMonths(ms) {
+  for (const cm of ms.sort()) {
+    const n = monthAdd(cm, 1);
+    if (ledger[n] && ledger[n].balManual !== true) {
+      const b = calcBalFor(n);
+      if (b != null && b !== ledger[n].balance) {
+        const data = { ...ledger[n], balance: b, balManual: false };
+        const e = (await sb.from('ledger').upsert({ month: n, data }, { onConflict: 'month' })).error;
+        if (e) return e.message;
+        ledger[n] = data;
+      }
+    }
+    const err = await recalcAfter(n); if (err) return err;
   }
   return null;
 }
